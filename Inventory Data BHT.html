@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biomedical Inventory Management Database</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #18bc9c;
+            --danger: #e74c3c;
+            --light: #ecf0f1;
+            --dark: #34495e;
+            --info: #3498db;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { margin: 0; font-size: 24px; }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+        .btn {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn:hover { background-color: #128f76; }
+        .btn-danger { background-color: var(--danger); }
+        .btn-danger:hover { background-color: #c0392b; }
+        .btn-secondary { background-color: #7f8c8d; }
+        .btn-secondary:hover { background-color: #616a6b; }
+        .btn-info { background-color: var(--info); }
+        .btn-info:hover { background-color: #2980b9; }
+        
+        /* Search and Filter Actions Bar */
+        .action-bar {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .form-control {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            flex: 1;
+            min-width: 200px;
+        }
+
+        /* Database Table styling */
+        .table-responsive {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 14px;
+        }
+        th, td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th {
+            background-color: #edf2f7;
+            color: var(--primary);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover { background-color: #f7fafc; }
+        
+        /* Modal Form Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 600px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: var(--primary);
+            border-bottom: 2px solid var(--light);
+            padding-bottom: 10px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .action-container {
+            display: flex;
+            gap: 5px;
+        }
+
+        /* PRINT STYLES - Hides functional UI buttons automatically when printing */
+        @media print {
+            body {
+                background-color: white;
+                padding: 0;
+            }
+            header h1 {
+                color: black !important;
+            }
+            header, .action-bar, .action-container, th:last-child, td:last-child {
+                display: none !important;
+            }
+            .table-responsive {
+                box-shadow: none !important;
+                border: none !important;
+            }
+            table {
+                width: 100% !important;
+                border: 1px solid #000;
+            }
+            th, td {
+                border: 1px solid #000 !important;
+                padding: 8px !important;
+                font-size: 12px;
+            }
+            th {
+                background-color: #f2f2f2 !important;
+                color: black !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Biomedical Inventory Database Management</h1>
+        <div class="btn-group">
+            <button class="btn btn-info" onclick="window.print()">🖨️ Print Inventory</button>
+            <button class="btn" onclick="openModal()">+ Add New Item</button>
+        </div>
+    </header>
+
+    <div class="action-bar">
+        <input type="text" id="searchBar" class="form-control" placeholder="Search item name, unit, make..." onkeyup="filterTable()">
+        <input type="text" id="statusFilter" class="form-control" placeholder="Filter by Current Status..." onkeyup="filterTable()">
+        <input type="text" id="agreementFilter" class="form-control" placeholder="Filter by Service Agreements..." onkeyup="filterTable()">
+        <span id="itemCount" style="font-weight: bold; color: var(--primary); min-width: 150px;">Total Records: 0</span>
+    </div>
+
+    <div class="table-responsive">
+        <table id="inventoryTable">
+            <thead>
+                <tr>
+                    <th>Item Name</th>
+                    <th>Unit/Location</th>
+                    <th>Make / Model</th>
+                    <th>Current Status</th>
+                    <th>Consumables / Accessories Required</th>
+                    <th>Status of Service Agreements</th>
+                    <th class="action-container">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryBody">
+                <!-- Data dynamically loads here -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="itemModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header" id="modalTitle">Add New Inventory Item</div>
+        <form id="inventoryForm" onsubmit="saveItem(event)">
+            <input type="hidden" id="editIndex">
+            
+            <div class="form-group">
+                <label for="itemName">Item Name *</label>
+                <input type="text" id="itemName" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="unit">Unit / Location</label>
+                <input type="text" id="unit" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="makeModel">Make / Model</label>
+                <input type="text" id="makeModel" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="currentStatus">Current Status</label>
+                <textarea id="currentStatus" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="consumables">Consumables / Accessories Required</label>
+                <textarea id="consumables" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="serviceAgreement">Status of Service Agreements</label>
+                <input type="text" id="serviceAgreement" class="form-control">
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn">Save Entry</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// RAW INITIAL DATASEED
+const initialData = [
+    { name: "Ventilator", unit: "ICU", make: "Hamilton C3 -03", status: "", consumables: "Ventilator circuits-02\nInspiratory tube-03\nExpiratory diaghram-01", agreement: "No service agreement" },
+    { name: "Ventilator", unit: "PBU", make: "Newport E360 -01", status: "", consumables: "Neonatal breathing circuits with heater wire -02\nNeonatal test lungs-01\nNeonatal humidifier chamber -01\nFlow sensor & Battery need to be replaced\nNeonatal nasal tube-02", agreement: "No service agreement" },
+    { name: "Ventilator", unit: "SNC", make: "Newport E360 -02", status: "", consumables: "Neonatal breathing circuits with heater wire -02\nNeonatal test lungs-01\nNeonatal humidifier chamber -01\nHeater wire adult-01\nAdult test lungs-01", agreement: "No service agreement" },
+    { name: "Ventilator", unit: "", make: "Philips", status: "No local agent", consumables: "", agreement: "" },
+    { name: "Transport ventilators", unit: "ETU", make: "Flight 60 -01", status: "Not working", consumables: "Touch screen needs to be replaced", agreement: "No service agreement" },
+    { name: "Transport ventilators", unit: "ICU", make: "Flight 60 -01", status: "", consumables: "", agreement: "No service agreement" },
+    { name: "Transport ventilators", unit: "", make: "Zoll", status: "", consumables: "Needs to be replaced battery", agreement: "No service agreement" },
+    { name: "Transport ventilators", unit: "WD06", make: "Flight 60 -01", status: "", consumables: "", agreement: "No service agreement" },
+    { name: "Transport ventilators", unit: "WD 04", make: "VOCSN -01", status: "No local agent", consumables: "", agreement: "" },
+    { name: "Transport ventilators", unit: "SNC", make: "VOCSN-01", status: "No local agent", consumables: "", agreement: "" },
+    { name: "Endoscopy machine", unit: "E. unit", make: "Olympus", status: "Not working. Need to be repaired/ Condemning", consumables: "", agreement: "No service agreement" },
+    { name: "Endoscopy machine", unit: "", make: "Karl Storz", status: "Gastroscope working. Colonoscope need to be repaired", consumables: "", agreement: "No service agreement" },
+    { name: "OT table", unit: "OT", make: "Inspital", status: "", consumables: "", agreement: "No service agreement" },
+    { name: "OT table", unit: "", make: "Benq", status: "", consumables: "", agreement: "No service agreement" },
+    { name: "Anesthetic machine", unit: "OT", make: "Mindray -03", status: "Full service required", consumables: "UPS for ventilator\nOxygen sensors -03 need to be replaced", agreement: "No service agreement" },
+    { name: "Anesthetic machine", unit: "", make: "Dameca", status: "Discontinued item", consumables: "", agreement: "No service agreement" },
+    { name: "Anesthetic machine", unit: "", make: "Prima Sp -02", status: "Calibrating required", consumables: "", agreement: "No service agreement" },
+    { name: "Diathermy machine", unit: "OT", make: "Valley Lab -04", status: "2- Not working (at BMEU)\n2- Working (at unit)\nNo back up machines", consumables: "Monopolar diathermy pencils -20", agreement: "No service agreement" },
+    { name: "Mini autoclave", unit: "OT", make: "Sturdy -01", status: "Not working (at BMEU)", consumables: "", agreement: "No service agreement" },
+    { name: "Mini autoclave", unit: "", make: "Linkgold -01", status: "Not working. Informed BMEU", consumables: "", agreement: "" },
+    { name: "Mini autoclave", unit: "DU", make: "Shinva -01", status: "Not working (at BMEU)", consumables: "", agreement: "No service agreement" },
+    { name: "Mini autoclave", unit: "WD02", make: "Sakura", status: "Not working (at BMEU)", consumables: "No service agreement" },
+    { name: "OT Lamp", unit: "OT", make: "Bowing-01", status: "Repaired by BMEU 15/06/2026", consumables: "UPS", agreement: "No service agreement" },
+    { name: "OT Lamp", unit: "", make: "", status: "", consumables: "UPS", agreement: "" },
+    { name: "High pressure machine", unit: "OT", make: "Matachana", status: "Functioning", consumables: "UPS & Pressure pump required", agreement: "Service agreement available" },
+    { name: "Medical air plant", unit: "", make: "Inspital", status: "Out of order 02.03.2026", consumables: "", agreement: "Service agreement available from April 2026" },
+    { name: "Medical air plant", unit: "OT", make: "", status: "", consumables: "Medical air pin cylinders or pressure regulators required", agreement: "Service agreement available from April 2026" },
+    { name: "Wall oxygen supply system", unit: "", make: "", status: "", consumables: "Alarm panel needs to be replaced", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "WD01", make: "Inspital", status: "", consumables: "Oxygen leakage", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "WD 03", make: "", status: "", consumables: "2 outlets need to be replaced", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "WD04", make: "Inspital", status: "", consumables: "Supply extension with 16 new ports", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "WD 05", make: "Inspital", status: "", consumables: "Supply extension with ports", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "WD06", make: "Inspital", status: "", consumables: "Oxygen leakage", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "WD07", make: "Inspital", status: "", consumables: "18 outlets need to be replaced", agreement: "" },
+    { name: "Wall oxygen supply system", unit: "DU", make: "", status: "", consumables: "Supply with new 5 ports", agreement: "" },
+    { name: "OT Door", unit: "OT", make: "", status: "Need to be repaired. Aluminium plates damage", consumables: "", agreement: "No service agreement" },
+    { name: "Laparoscopy", unit: "OT", make: "Stryker", status: "", consumables: "", agreement: "No service agreement" },
+    { name: "Laparoscopy", unit: "", make: "Karl Storz", status: "", consumables: "Need to be replaced bipolar forceps\nUPS not working properly", agreement: "2 years warranty" },
+    { name: "Harmonic system", unit: "OT", make: "Reach surgical CSUS6000", status: "Transducer need to be repaired", consumables: "Long shears -02\nShort shears-02", agreement: "No service agreement" },
+    { name: "Defibrillator", unit: "WD04", make: "Mindray", status: "No battery backup", consumables: "", agreement: "" },
+    { name: "Defibrillator", unit: "", make: "Mindray", status: "Out of order. Equipment at BMEU", consumables: "", agreement: "" },
+    { name: "Defibrillator", unit: "HDU", make: "Mindray", status: "", consumables: "Battery needs to be replaced", agreement: "" },
+    { name: "Defibrillator", unit: "Surgical wards, DU, WD03", make: "", status: "No defibrillator", consumables: "", agreement: "" },
+    { name: "Infant warmers", unit: "OT", make: "FXQ - 4A", status: "", consumables: "Headlight replacement", agreement: "" },
+    { name: "Scan machines", unit: "Scan", make: "Afinity 70", status: "", consumables: "Probes need to be replaced\nScanning printing rolls (HG thermal printing media 110mm*18M) - 15", agreement: "AMC (annual Maintain) Available." },
+    { name: "Scan machines", unit: "WD 02", make: "SAMSUNG", status: "", consumables: "Probes need to be replaced", agreement: "" },
+    { name: "Scan machines", unit: "", make: "SAMSUNG", status: "", consumables: "Probes need to be replaced", agreement: "" },
+    { name: "Scan machines", unit: "ICU", make: "Mindray Z6", status: "", consumables: "", agreement: "" },
+    { name: "Scan machines", unit: "", make: "TOSHIBA", status: "Malfunctioning", consumables: "", agreement: "" },
+    { name: "Cool room", unit: "Drug stores", make: "Iceman", status: "Malfunctioning", consumables: "Cardiac probe( echo Probe)", agreement: "" },
+    { name: "Biochemistry Analyzer", unit: "", make: "Mindray BS200", status: "", consumables: "Maintenance kit-01\nHalogen lamp-02\nProbes-01\nValve-01", agreement: "" },
+    { name: "Tissue processor", unit: "", make: "", status: "", consumables: "", agreement: "" },
+    { name: "Hematology Analyzer", unit: "", make: "Mindray BC 5150", status: "", consumables: "Maintenance kit-01", agreement: "" },
+    { name: "UPS", unit: "OT", make: "", status: "", consumables: "OT lamp-02\nMini autoclave-01\nDiathermy machine-01\nHigh pressure machine-01\nLaparoscopy system-01", agreement: "" },
+    { name: "Double Phototherapy", unit: "PBU", make: "", status: "", consumables: "Gel mattresses-04", agreement: "" },
+    { name: "Infant warmer", unit: "LR", make: "FANEM", status: "", consumables: "Skin temperature probes-01\nHeater element-01", agreement: "" },
+    { name: "Infant warmer", unit: "PBU", make: "FANEM", status: "", consumables: "Skin temperature probes-01\nHeater element-01", agreement: "" },
+    { name: "Patient Monitors", unit: "OT", make: "Imec10", status: "", consumables: "Spo 2 probes: Adult-06, Pediatric-03", agreement: "" },
+    { name: "Patient Monitors", unit: "PBU", make: "", status: "", consumables: "Spo2 probes", agreement: "" },
+    { name: "High flow", unit: "PBU", make: "Airvo2", status: "", consumables: "Dual heated Infant ventilator breathing circuits-02\nDual heated wire adapter-02\nAirVo2 filters-02", agreement: "" },
+    { name: "High flow", unit: "Wd05", make: "Airvo2", status: "", consumables: "AirVo2 filters-10", agreement: "" },
+    { name: "High flow", unit: "Etu/snc store", make: "HIFENT humid", status: "", consumables: "", agreement: "" },
+    { name: "ECG machine", unit: "ECG", make: "MG ECG12B", status: "", consumables: "210mm*140mm ECG paper rolls -100", agreement: "" },
+    { name: "Vessel sealer", unit: "OT", make: "Covidien LS", status: "", consumables: "Liga sure Maryland Jaw laparoscopic sealer 5mm-37cm -02\nLiga sure straight Jaw laparoscopic sealer 5mm-37cm -02", agreement: "" },
+    { name: "X ray machine", unit: "", make: "", status: "", consumables: "Cassettes with imaging plates: 35*43-02, 35*35-03, 24*30-02 (Received)", agreement: "" },
+    { name: "New Req: Ot Bar beds", unit: "", make: "", status: "", consumables: "01 unit required", agreement: "" },
+    { name: "New Req: Indoor oxygen cylinder", unit: "", make: "", status: "", consumables: "10L oxygen cylinder - 15 units required", agreement: "" },
+    { name: "New Req: Eye Equipment", unit: "", make: "", status: "", consumables: "Four mirror Gonioscopy lens with handle-01\nThree mirror lens-01", agreement: "" }
+];
+
+let db = JSON.parse(localStorage.getItem('biomed_inventory'));
+if (!db) {
+    db = initialData;
+    localStorage.setItem('biomed_inventory', JSON.stringify(db));
+}
+
+// Render DB to screen
+function renderTable() {
+    const tbody = document.getElementById('inventoryBody');
+    tbody.innerHTML = '';
+    
+    db.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${escapeHtml(item.name)}</strong></td>
+            <td>${escapeHtml(item.unit || '-')}</td>
+            <td>${escapeHtml(item.make || '-')}</td>
+            <td>${escapeHtml(item.status || '-').replace(/\n/g, '<br>')}</td>
+            <td>${escapeHtml(item.consumables || '-').replace(/\n/g, '<br>')}</td>
+            <td>${escapeHtml(item.agreement || '-')}</td>
+            <td class="action-container">
+                <button class="btn" style="padding: 5px 10px; font-size:12px;" onclick="editItem(${index})">Edit</button>
+                <button class="btn btn-danger" style="padding: 5px 10px; font-size:12px;" onclick="deleteItem(${index})">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+    
+    filterTable(); // Apply any existing filters immediately after rendering
+}
+
+// Modal management
+function openModal(index = null) {
+    const modal = document.getElementById('itemModal');
+    const form = document.getElementById('inventoryForm');
+    form.reset();
+    
+    if (index !== null) {
+        document.getElementById('modalTitle').innerText = "Edit Inventory Item";
+        document.getElementById('editIndex').value = index;
+        document.getElementById('itemName').value = db[index].name;
+        document.getElementById('unit').value = db[index].unit;
+        document.getElementById('makeModel').value = db[index].make;
+        document.getElementById('currentStatus').value = db[index].status;
+        document.getElementById('consumables').value = db[index].consumables;
+        document.getElementById('serviceAgreement').value = db[index].agreement;
+    } else {
+        document.getElementById('modalTitle').innerText = "Add New Inventory Item";
+        document.getElementById('editIndex').value = "";
+    }
+    modal.style.display = 'flex';
+}
+
+function closeModal() {
+    document.getElementById('itemModal').style.display = 'none';
+}
+
+// Save or Update Entry
+function saveItem(e) {
+    e.preventDefault();
+    const index = document.getElementById('editIndex').value;
+    
+    const newItem = {
+        name: document.getElementById('itemName').value,
+        unit: document.getElementById('unit').value,
+        make: document.getElementById('makeModel').value,
+        status: document.getElementById('currentStatus').value,
+        consumables: document.getElementById('consumables').value,
+        agreement: document.getElementById('serviceAgreement').value
+    };
+    
+    if (index === "") {
+        db.push(newItem); // Create
+    } else {
+        db[index] = newItem; // Update
+    }
+    
+    localStorage.setItem('biomed_inventory', JSON.stringify(db));
+    renderTable();
+    closeModal();
+}
+
+// Edit entry trigger
+window.editItem = function(index) {
+    openModal(index);
+}
+
+// Delete entry
+window.deleteItem = function(index) {
+    if (confirm("Are you sure you want to permanently delete this inventory row?")) {
+        db.splice(index, 1);
+        localStorage.setItem('biomed_inventory', JSON.stringify(db));
+        renderTable();
+    }
+}
+
+// Multi-field Client Side Search Filter
+window.filterTable = function() {
+    const generalKeyword = document.getElementById('searchBar').value.toLowerCase();
+    const statusKeyword = document.getElementById('statusFilter').value.toLowerCase();
+    const agreementKeyword = document.getElementById('agreementFilter').value.toLowerCase();
+    
+    const rows = document.getElementById('inventoryBody').getElementsByTagName('tr');
+    let visibleCount = 0;
+    
+    for (let i = 0; i < rows.length; i++) {
+        const cells = rows[i].getElementsByTagName('td');
+        if (cells.length >= 6) {
+            // Content strings from specific table cells
+            const fullRowText = rows[i].textContent.toLowerCase();
+            const statusText = cells[3].textContent.toLowerCase();
+            const agreementText = cells[5].textContent.toLowerCase();
+            
+            // Check matching rules across all 3 input fields
+            const matchesGeneral = fullRowText.includes(generalKeyword);
+            const matchesStatus = statusText.includes(statusKeyword);
+            const matchesAgreement = agreementText.includes(agreementKeyword);
+            
+            if (matchesGeneral && matchesStatus && matchesAgreement) {
+                rows[i].style.display = "";
+                visibleCount++;
+            } else {
+                rows[i].style.display = "none";
+            }
+        }
+    }
+    
+    document.getElementById('itemCount').innerText = `Total Records: ${visibleCount}`;
+}
+
+// Escape HTML utility string to fix layout injection bugs
+function escapeHtml(str) {
+    if(!str) return '';
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+
+// Initial Boot Run
+renderTable();
+</script>
+</body>
+</html>
